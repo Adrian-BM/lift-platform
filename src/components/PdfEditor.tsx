@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { uploadPdf } from '../lib/documents'
-import { getPhotos, uploadPhoto } from '../lib/photos'
+import { getPhotos, uploadPhoto, deletePhoto } from '../lib/photos'
 import type { Photo } from '../lib/photos'
 import PhotoGrid from './PhotoGrid'
 
@@ -30,6 +30,8 @@ interface Props {
   engineerEmail: string | null
 }
 
+const MAX_PHOTOS = 10
+
 const inputClass =
   'border border-gray-300 rounded-md px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-[#012169] text-gray-800'
 const readonlyClass =
@@ -43,9 +45,15 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
   const [generated, setGenerated] = useState(false)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [uploading, setUploading] = useState(false)
+  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+
   const fileInputRef = useRef<HTMLInputElement>(null)
   const fieldsRef = useRef(fields)
   const lastLoadedJobId = useRef<string | null>(null)
+
+  const photoCount = photos.length
+  const canUpload = photoCount < MAX_PHOTOS
 
   useEffect(() => { fieldsRef.current = fields }, [fields])
 
@@ -70,19 +78,53 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
     getPhotos(jobId).then(({ photos: loaded }) => setPhotos(loaded ?? []))
   }, [jobId])
 
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  // Select file → show preview, don't upload yet
+  function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    if (!canUpload) {
+      toast.error('Maximum 10 photos per job')
+      return
+    }
+    setPendingFile(file)
+    setPreviewUrl(URL.createObjectURL(file))
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  async function handleConfirmUpload() {
+    if (!pendingFile) return
     setUploading(true)
-    const { photo, error } = await uploadPhoto(jobId, file)
+    const { photo, error } = await uploadPhoto(jobId, pendingFile)
     if (error) {
       console.error(error)
-      toast.error('Upload failed')
+      toast.error(error.message || 'Upload failed')
     } else if (photo) {
       setPhotos(prev => [photo, ...prev])
     }
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    setPendingFile(null)
+    setPreviewUrl(null)
     setUploading(false)
-    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  function handleCancelPreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    setPendingFile(null)
+    setPreviewUrl(null)
+  }
+
+  async function handleDeletePhoto(photo: Photo) {
+    const { error } = await deletePhoto(photo)
+    if (error) {
+      toast.error('Failed to delete photo')
+      return
+    }
+    setPhotos(prev => prev.filter(p => p.id !== photo.id))
+    toast.success('Photo deleted')
+  }
+
+  function handleReorderPhotos(reordered: Photo[]) {
+    setPhotos(reordered)
   }
 
   function getValue(id: string) {
@@ -102,82 +144,76 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
     setGenerating(true)
     setGenerated(false)
     try {
-    const pdfDoc = await PDFDocument.create()
-    const font     = await pdfDoc.embedFont(StandardFonts.Helvetica)
-    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
+      const pdfDoc = await PDFDocument.create()
+      const font     = await pdfDoc.embedFont(StandardFonts.Helvetica)
+      const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold)
 
-    const page = pdfDoc.addPage([595, 842])
-    const ML   = 50
-    const MR   = 545
-    const COL2 = 320
+      const page = pdfDoc.addPage([595, 842])
+      const ML   = 50
+      const MR   = 545
+      const COL2 = 320
 
-    const f = Object.fromEntries(fieldsRef.current.map(f => [f.id, f.text]))
-    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+      const f = Object.fromEntries(fieldsRef.current.map(f => [f.id, f.text]))
+      const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
-    function t(str: string, x: number, y: number, size: number, bold = false) {
-      page.drawText(str || '—', { x, y, size, font: bold ? fontBold : font })
-    }
-
-    function wrap(str: string, x: number, startY: number, size: number, maxWidth: number, lineHeight: number) {
-      const words = (str || '—').split(' ')
-      let currentLine = ''
-      let y = startY
-      for (const word of words) {
-        const test = currentLine ? `${currentLine} ${word}` : word
-        if (font.widthOfTextAtSize(test, size) > maxWidth && currentLine) {
-          page.drawText(currentLine, { x, y, size, font })
-          y -= lineHeight
-          currentLine = word
-        } else {
-          currentLine = test
-        }
+      function t(str: string, x: number, y: number, size: number, bold = false) {
+        page.drawText(str || '—', { x, y, size, font: bold ? fontBold : font })
       }
-      if (currentLine) page.drawText(currentLine, { x, y, size, font })
-    }
 
-    const siteText = f['site']            || 'Not specified'
-    const workText = f['workDescription'] || 'No work description provided'
+      function wrap(str: string, x: number, startY: number, size: number, maxWidth: number, lineHeight: number) {
+        const words = (str || '—').split(' ')
+        let currentLine = ''
+        let y = startY
+        for (const word of words) {
+          const test = currentLine ? `${currentLine} ${word}` : word
+          if (font.widthOfTextAtSize(test, size) > maxWidth && currentLine) {
+            page.drawText(currentLine, { x, y, size, font })
+            y -= lineHeight
+            currentLine = word
+          } else {
+            currentLine = test
+          }
+        }
+        if (currentLine) page.drawText(currentLine, { x, y, size, font })
+      }
 
-    // Header
-    t('LIFT SERVICE REPORT', ML, 792, 20, true)
-    page.drawLine({ start: { x: ML, y: 767 }, end: { x: MR, y: 767 }, thickness: 0.5 })
+      const siteText = f['site']            || 'Not specified'
+      const workText = f['workDescription'] || 'No work description provided'
 
-    // Metadata — two columns (compact)
-    t('JOB REFERENCE', ML,   737, 9, true)
-    t('DATE',          COL2, 737, 9, true)
-    t(f['jobReference'], ML,   723, 11)
-    t(today,             COL2, 723, 11)
+      t('LIFT SERVICE REPORT', ML, 792, 20, true)
+      page.drawLine({ start: { x: ML, y: 767 }, end: { x: MR, y: 767 }, thickness: 0.5 })
 
-    t('ENGINEER', ML,   705, 9, true)
-    t('JOB TYPE', COL2, 705, 9, true)
-    t(f['engineerName'], ML,   691, 11)
-    t(jobType,           COL2, 691, 11)
+      t('JOB REFERENCE', ML,   737, 9, true)
+      t('DATE',          COL2, 737, 9, true)
+      t(f['jobReference'], ML,   723, 11)
+      t(today,             COL2, 723, 11)
 
-    // Site
-    t('SITE', ML, 665, 12, true)
-    t(siteText, ML, 649, 11)
+      t('ENGINEER', ML,   705, 9, true)
+      t('JOB TYPE', COL2, 705, 9, true)
+      t(f['engineerName'], ML,   691, 11)
+      t(jobType,           COL2, 691, 11)
 
-    // Work carried out
-    t('WORK CARRIED OUT', ML, 623, 12, true)
-    wrap(workText, ML, 607, 11, 495, 16)
+      t('SITE', ML, 665, 12, true)
+      t(siteText, ML, 649, 11)
 
-    // Footer
-    page.drawLine({ start: { x: ML, y: 110 }, end: { x: MR, y: 110 }, thickness: 0.5 })
-    const statusLabel = `Status: ${jobStatus}`
-    t(statusLabel, MR - fontBold.widthOfTextAtSize(statusLabel, 9), 94, 9, true)
-    t('Photos available in the customer portal for this job', ML, 78, 8)
+      t('WORK CARRIED OUT', ML, 623, 12, true)
+      wrap(workText, ML, 607, 11, 495, 16)
 
-    const fileName = `report-${jobId}.pdf`
-    const bytes = await pdfDoc.save()
+      page.drawLine({ start: { x: ML, y: 110 }, end: { x: MR, y: 110 }, thickness: 0.5 })
+      const statusLabel = `Status: ${jobStatus}`
+      t(statusLabel, MR - fontBold.widthOfTextAtSize(statusLabel, 9), 94, 9, true)
+      t('Photos available in the customer portal for this job', ML, 78, 8)
 
-    // Trigger download first — upload failure must not block the user
-    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = fileName
-    a.click()
-    URL.revokeObjectURL(url)
+      const fileName = `report-${jobId}.pdf`
+      const bytes = await pdfDoc.save()
+
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+      URL.revokeObjectURL(url)
 
       try {
         await uploadPdf(jobId, blob, fileName)
@@ -186,6 +222,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
         console.error(err)
         toast.error('PDF downloaded (upload failed)')
       }
+
       setGenerated(true)
     } finally {
       setGenerating(false)
@@ -193,7 +230,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
   }
 
   return (
-    <div className="max-w-2xl mx-auto bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
+    <div className="w-full bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
 
       {/* Header */}
       <div className="mb-6 pb-5 border-b border-gray-100">
@@ -204,7 +241,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
         )}
       </div>
 
-      {/* Section 1: Job details (read-only) */}
+      {/* Job details (read-only) */}
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className={labelClass}>Job Reference</label>
@@ -216,7 +253,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
         </div>
       </div>
 
-      {/* Section 2: Site */}
+      {/* Site */}
       <div className="mt-5">
         <label className={labelClass}>Site</label>
         <input
@@ -227,7 +264,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
         />
       </div>
 
-      {/* Section 3: Work description */}
+      {/* Work description */}
       <div className="mt-5">
         <label className={labelClass}>Work Description</label>
         <textarea
@@ -240,28 +277,81 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
 
       {/* Photos */}
       <div className="mt-6 pt-5 border-t border-gray-100">
-        <p className={labelClass}>Photos</p>
-        <p className="text-xs text-gray-400 mt-1 mb-3">
+
+        <div className="flex items-center justify-between mb-2">
+          <p className={labelClass}>Photos</p>
+          <span className="text-xs text-gray-400">{photoCount} / {MAX_PHOTOS}</span>
+        </div>
+
+        <p className="text-xs text-gray-400 mb-3">
           Upload photos as evidence of the work carried out.
         </p>
+
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
           className="hidden"
-          onChange={handlePhotoUpload}
+          onChange={handlePhotoSelect}
         />
-        <button
-          type="button"
-          disabled={uploading}
-          className="text-sm border border-gray-300 text-gray-600 px-3 py-1.5 rounded-md hover:bg-gray-50 disabled:opacity-50 transition-colors"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {uploading ? 'Uploading...' : 'Upload photo'}
-        </button>
+
+        {/* Upload button — hidden while preview is shown */}
+        {!previewUrl && (
+          <button
+            type="button"
+            disabled={uploading || !canUpload}
+            className={`text-sm px-3 py-1.5 rounded-md transition-colors ${
+              canUpload
+                ? 'border border-gray-300 text-gray-600 hover:bg-gray-50'
+                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+            }`}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Upload photo
+          </button>
+        )}
+
+        {!canUpload && !previewUrl && (
+          <p className="text-xs text-gray-400 mt-2">Maximum number of photos reached</p>
+        )}
+
+        {/* Preview before confirming upload */}
+        {previewUrl && (
+          <div className="border border-gray-200 rounded-lg overflow-hidden">
+            <img
+              src={previewUrl}
+              alt="Preview"
+              className="w-full max-h-56 object-contain bg-gray-50"
+            />
+            <div className="flex gap-2 p-3 border-t border-gray-100 bg-white">
+              <button
+                type="button"
+                disabled={uploading}
+                className="text-sm bg-[#012169] text-white px-4 py-1.5 rounded-md font-medium hover:bg-[#011550] disabled:opacity-50 transition-colors"
+                onClick={handleConfirmUpload}
+              >
+                {uploading ? 'Uploading...' : 'Upload'}
+              </button>
+              <button
+                type="button"
+                disabled={uploading}
+                className="text-sm border border-gray-300 text-gray-600 px-4 py-1.5 rounded-md font-medium hover:bg-gray-50 disabled:opacity-50 transition-colors"
+                onClick={handleCancelPreview}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Photo grid with delete + drag-to-reorder */}
         {photos.length > 0 && (
           <div className="mt-3">
-            <PhotoGrid photos={photos} />
+            <PhotoGrid
+              photos={photos}
+              onDelete={handleDeletePhoto}
+              onReorder={handleReorderPhotos}
+            />
           </div>
         )}
       </div>
@@ -284,7 +374,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
       </div>
 
       {generated && (
-        <p className="mt-3 text-xs text-green-600 font-medium text-right">
+        <p className="mt-3 text-xs text-emerald-600 font-medium text-right">
           Report generated successfully
         </p>
       )}

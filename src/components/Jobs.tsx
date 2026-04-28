@@ -299,7 +299,7 @@ export default function Jobs({ role, userId }: Props) {
         <div className="space-y-2">
           <input
             type="text"
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169] focus:border-transparent"
+            className="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169] focus:border-transparent"
             placeholder="Search jobs, engineers, customers…"
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -365,13 +365,13 @@ export default function Jobs({ role, userId }: Props) {
             )}
 
             {/* Actions */}
-            <div className="mt-4 pt-3 border-t border-gray-100 space-y-2">
+            <div className="mt-4 pt-3 border-t border-gray-100 flex flex-wrap items-center gap-2">
 
               {/* Admin: reassign */}
               {role === 'admin' && (
-                <div className="flex gap-2 items-center">
+                <div className="flex gap-2 items-center w-full">
                   <select
-                    className="flex-1 border border-gray-200 rounded-md px-2 py-1.5 text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#012169] disabled:opacity-50"
+                    className="flex-1 bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#012169] disabled:opacity-50"
                     value={pendingAssignments[job.id] ?? job.engineer_id ?? ''}
                     disabled={busyJobs.has(job.id) || job.status === 'completed'}
                     onChange={e => setPendingAssignments(prev => ({ ...prev, [job.id]: e.target.value }))}
@@ -391,7 +391,7 @@ export default function Jobs({ role, userId }: Props) {
                   {pendingAssignments[job.id] && pendingAssignments[job.id] !== job.engineer_id && (
                     <button
                       disabled={busyJobs.has(job.id)}
-                      className="text-sm bg-[#012169] text-white px-3 py-1.5 rounded hover:bg-[#011550] disabled:opacity-50 transition-colors"
+                      className="text-sm bg-[#012169] text-white px-4 py-2 rounded-md font-medium hover:bg-[#011550] disabled:opacity-50 transition-colors"
                       onClick={() => {
                         const eng = pendingAssignments[job.id]
                         setPendingAssignments(prev => { const n = { ...prev }; delete n[job.id]; return n })
@@ -407,10 +407,10 @@ export default function Jobs({ role, userId }: Props) {
               {/* Worksheet toggle */}
               {(role === 'admin' || (role === 'engineer' && job.engineer_id === userId)) && (
                 <button
-                  className={`text-sm px-3 py-1.5 rounded transition-colors ${
+                  className={`text-sm px-4 py-2 rounded-md font-medium transition-colors ${
                     activeJobId === job.id
-                      ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                      : 'border border-gray-300 text-gray-600 hover:bg-gray-50'
+                      ? 'bg-[#012169] text-white hover:bg-[#011550]'
+                      : 'border border-gray-300 text-gray-600 hover:bg-gray-50 hover:border-gray-400'
                   }`}
                   onClick={() => setActiveJobId(activeJobId === job.id ? null : job.id)}
                 >
@@ -422,7 +422,7 @@ export default function Jobs({ role, userId }: Props) {
               {role === 'admin' && job.status === 'completed' && (
                 <button
                   disabled={busyJobs.has(job.id)}
-                  className="text-sm border border-orange-500 text-orange-500 px-3 py-1.5 rounded hover:bg-orange-50 disabled:opacity-50 transition-colors"
+                  className="text-sm border border-amber-400 text-amber-700 px-4 py-2 rounded-md font-medium hover:bg-amber-50 disabled:opacity-50 transition-colors"
                   onClick={() => handleReturnToEngineer(job.id)}
                 >
                   {busyJobs.has(job.id) ? 'Saving...' : 'Return to Engineer →'}
@@ -432,7 +432,7 @@ export default function Jobs({ role, userId }: Props) {
               {/* Engineer: advance status or completion notes */}
               {role === 'engineer' && STATUS_NEXT[job.status] && (
                 job.status === 'in_progress' && completionNotes[job.id] !== undefined ? (
-                  <div className="space-y-2">
+                  <div className="w-full space-y-2">
                     <p className="text-xs text-amber-600 font-medium">
                       Please describe the work carried out before completing this job.
                     </p>
@@ -446,14 +446,14 @@ export default function Jobs({ role, userId }: Props) {
                     <div className="flex gap-2">
                       <button
                         disabled={busyJobs.has(job.id) || !completionNotes[job.id]?.trim()}
-                        className="text-sm bg-[#012169] text-white px-3 py-1.5 rounded hover:bg-[#011550] disabled:opacity-50 transition-colors"
+                        className="text-sm bg-[#012169] text-white px-4 py-2 rounded-md font-medium hover:bg-[#011550] disabled:opacity-50 transition-colors"
                         onClick={() => handleConfirmCompletion(job)}
                       >
                         {busyJobs.has(job.id) ? 'Saving...' : 'Confirm Completion →'}
                       </button>
                       <button
                         disabled={busyJobs.has(job.id)}
-                        className="text-sm border border-gray-300 text-gray-600 px-3 py-1.5 rounded hover:bg-gray-50 disabled:opacity-50 transition-colors"
+                        className="text-sm border border-gray-300 text-gray-600 px-4 py-2 rounded-md font-medium hover:bg-gray-50 disabled:opacity-50 transition-colors"
                         onClick={() => cancelCompletion(job.id)}
                       >
                         Cancel
@@ -463,7 +463,7 @@ export default function Jobs({ role, userId }: Props) {
                 ) : (
                   <button
                     disabled={busyJobs.has(job.id)}
-                    className="text-sm border border-[#012169] text-[#012169] px-3 py-1.5 rounded hover:bg-[#eef1f9] disabled:opacity-50 transition-colors"
+                    className="text-sm border border-[#012169] text-[#012169] px-4 py-2 rounded-md font-medium hover:bg-[#eef1f9] disabled:opacity-50 transition-colors"
                     onClick={() => handleAdvanceStatus(job)}
                   >
                     {busyJobs.has(job.id) ? 'Saving...' : `Mark as ${STATUS_LABEL[STATUS_NEXT[job.status]!]} →`}

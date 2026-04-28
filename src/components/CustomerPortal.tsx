@@ -8,15 +8,15 @@ import type { Document } from '../lib/documents'
 import type { Photo } from '../lib/photos'
 
 const STATUS_BORDER: Record<string, string> = {
-  assigned:    'border-l-4 border-l-gray-300',
-  in_progress: 'border-l-4 border-l-blue-400',
-  completed:   'border-l-4 border-l-green-500',
+  assigned:    'border-l-[3px] border-l-gray-300',
+  in_progress: 'border-l-[3px] border-l-[#012169]',
+  completed:   'border-l-[3px] border-l-emerald-500',
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  assigned:    'bg-gray-100 text-gray-500',
-  in_progress: 'bg-blue-100 text-blue-700',
-  completed:   'bg-green-100 text-green-700',
+  assigned:    'bg-gray-100 text-gray-600',
+  in_progress: 'bg-[#e8edf7] text-[#012169]',
+  completed:   'bg-emerald-50 text-emerald-700',
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -88,7 +88,7 @@ export default function CustomerPortal() {
 
       {/* Page header */}
       <div>
-        <h2 className="text-base font-semibold text-gray-800">Service History</h2>
+        <h2 className="text-base font-semibold text-gray-900">Service History</h2>
         <p className="text-sm text-gray-500 mt-0.5">Your lift maintenance and service records</p>
       </div>
 
@@ -107,7 +107,7 @@ export default function CustomerPortal() {
         return (
           <div
             key={job.id}
-            className={`bg-white rounded-lg shadow-sm border border-gray-100 p-6 ${STATUS_BORDER[job.status] ?? 'border-l-4 border-l-gray-200'}`}
+            className={`bg-white rounded-xl shadow-sm border border-gray-200 p-6 ${STATUS_BORDER[job.status] ?? 'border-l-[3px] border-l-gray-200'}`}
           >
             {/* Title + status badge */}
             <div className="flex justify-between items-start gap-3">
@@ -145,7 +145,7 @@ export default function CustomerPortal() {
 
             {/* Completion indicator */}
             {isSignedOff && (
-              <p className="mt-3 text-xs text-green-600 font-medium">
+              <p className="mt-3 text-xs text-emerald-600 font-medium">
                 Completed · Report available · Signed off
               </p>
             )}
@@ -168,7 +168,7 @@ export default function CustomerPortal() {
                       href={latest.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="shrink-0 text-sm border border-[#4285F4] text-[#4285F4] px-3 py-1.5 rounded hover:bg-[#F1F3F4] transition-colors"
+                      className="shrink-0 text-sm border border-[#012169] text-[#012169] px-3 py-1.5 rounded-md hover:bg-[#eef1f9] transition-colors"
                     >
                       View Report
                     </a>
@@ -185,7 +185,7 @@ export default function CustomerPortal() {
                               href={doc.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="shrink-0 text-xs text-[#4285F4] hover:underline"
+                              className="shrink-0 text-xs text-[#012169] hover:underline"
                             >
                               View
                             </a>

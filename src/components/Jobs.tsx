@@ -27,17 +27,17 @@ const STATUS_LABEL: Record<string, string> = {
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  created:     'bg-gray-100 text-gray-500',
-  assigned:    'bg-gray-100 text-gray-500',
-  in_progress: 'bg-blue-100 text-blue-700',
-  completed:   'bg-green-100 text-green-700',
+  created:     'bg-gray-100 text-gray-600',
+  assigned:    'bg-gray-100 text-gray-600',
+  in_progress: 'bg-[#e8edf7] text-[#012169]',
+  completed:   'bg-emerald-50 text-emerald-700',
 }
 
 const STATUS_BORDER: Record<string, string> = {
-  created:     'border-l-4 border-l-gray-300',
-  assigned:    'border-l-4 border-l-gray-300',
-  in_progress: 'border-l-4 border-l-blue-400',
-  completed:   'border-l-4 border-l-green-500',
+  created:     'border-l-[3px] border-l-gray-300',
+  assigned:    'border-l-[3px] border-l-gray-300',
+  in_progress: 'border-l-[3px] border-l-[#012169]',
+  completed:   'border-l-[3px] border-l-emerald-500',
 }
 
 const STATUS_PRIORITY: Record<string, number> = {
@@ -216,17 +216,17 @@ export default function Jobs({ role, userId }: Props) {
 
       {/* New Job form */}
       {role === 'admin' && (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-6">
-          <h2 className="text-base font-semibold text-gray-800 mb-4">New Job</h2>
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <h2 className="text-base font-semibold text-gray-900 mb-4">New Job</h2>
           <form onSubmit={handleCreateJob} className="space-y-3">
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4285F4] focus:border-transparent"
+              className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169] focus:border-transparent"
               placeholder="e.g. Lift 2 – Monthly Service"
               value={title}
               onChange={e => { setTitle(e.target.value); setFormError('') }}
             />
             <select
-              className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
+              className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169]"
               value={type}
               onChange={e => setType(e.target.value as JobType)}
             >
@@ -239,7 +239,7 @@ export default function Jobs({ role, userId }: Props) {
             ) : (
               <div className="space-y-1">
                 <select
-                  className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169]"
                   value={selectedEngineer}
                   onChange={e => setSelectedEngineer(e.target.value)}
                 >
@@ -263,7 +263,7 @@ export default function Jobs({ role, userId }: Props) {
             ) : (
               <div className="space-y-1">
                 <select
-                  className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4285F4]"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169]"
                   value={selectedCustomer}
                   onChange={e => setSelectedCustomer(e.target.value)}
                 >
@@ -279,7 +279,7 @@ export default function Jobs({ role, userId }: Props) {
             <button
               type="submit"
               disabled={busy}
-              className="w-full bg-[#4285F4] text-white py-2.5 rounded text-sm font-medium hover:bg-[#357AE8] disabled:opacity-50 transition-colors"
+              className="w-full bg-[#012169] text-white py-2.5 rounded-md text-sm font-medium hover:bg-[#011550] disabled:opacity-50 transition-colors"
             >
               {busy ? 'Saving...' : 'Create Job'}
             </button>
@@ -290,7 +290,7 @@ export default function Jobs({ role, userId }: Props) {
       {/* Job list */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-gray-800">
+          <h2 className="text-base font-semibold text-gray-900">
             Jobs <span className="text-gray-400 font-normal text-sm">({filteredJobs.length})</span>
           </h2>
         </div>
@@ -299,7 +299,7 @@ export default function Jobs({ role, userId }: Props) {
         <div className="space-y-2">
           <input
             type="text"
-            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4285F4] focus:border-transparent"
+            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169] focus:border-transparent"
             placeholder="Search jobs, engineers, customers…"
             value={search}
             onChange={e => setSearch(e.target.value)}
@@ -311,7 +311,7 @@ export default function Jobs({ role, userId }: Props) {
                 onClick={() => setStatusFilter(s)}
                 className={`text-xs px-3 py-1 rounded-full font-medium transition-colors ${
                   statusFilter === s
-                    ? 'bg-[#4285F4] text-white'
+                    ? 'bg-[#012169] text-white'
                     : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
                 }`}
               >
@@ -330,7 +330,7 @@ export default function Jobs({ role, userId }: Props) {
         {filteredJobs.map(job => (
           <div
             key={job.id}
-            className={`bg-white rounded-lg shadow-sm border border-gray-100 p-6 ${STATUS_BORDER[job.status] ?? 'border-l-4 border-l-gray-200'}`}
+            className={`bg-white rounded-xl shadow-sm border border-gray-200 p-6 ${STATUS_BORDER[job.status] ?? 'border-l-[3px] border-l-gray-200'}`}
           >
             {/* Title + status */}
             <div className="flex justify-between items-start gap-3">
@@ -371,7 +371,7 @@ export default function Jobs({ role, userId }: Props) {
               {role === 'admin' && (
                 <div className="flex gap-2 items-center">
                   <select
-                    className="flex-1 border border-gray-200 rounded-md px-2 py-1.5 text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#4285F4] disabled:opacity-50"
+                    className="flex-1 border border-gray-200 rounded-md px-2 py-1.5 text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#012169] disabled:opacity-50"
                     value={pendingAssignments[job.id] ?? job.engineer_id ?? ''}
                     disabled={busyJobs.has(job.id) || job.status === 'completed'}
                     onChange={e => setPendingAssignments(prev => ({ ...prev, [job.id]: e.target.value }))}
@@ -391,7 +391,7 @@ export default function Jobs({ role, userId }: Props) {
                   {pendingAssignments[job.id] && pendingAssignments[job.id] !== job.engineer_id && (
                     <button
                       disabled={busyJobs.has(job.id)}
-                      className="text-sm bg-[#4285F4] text-white px-3 py-1.5 rounded hover:bg-[#357AE8] disabled:opacity-50 transition-colors"
+                      className="text-sm bg-[#012169] text-white px-3 py-1.5 rounded hover:bg-[#011550] disabled:opacity-50 transition-colors"
                       onClick={() => {
                         const eng = pendingAssignments[job.id]
                         setPendingAssignments(prev => { const n = { ...prev }; delete n[job.id]; return n })
@@ -437,7 +437,7 @@ export default function Jobs({ role, userId }: Props) {
                       Please describe the work carried out before completing this job.
                     </p>
                     <textarea
-                      className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4285F4] resize-none"
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169] resize-none"
                       placeholder="e.g. Annual service completed. All safety systems tested and signed off."
                       rows={3}
                       value={completionNotes[job.id]}
@@ -446,7 +446,7 @@ export default function Jobs({ role, userId }: Props) {
                     <div className="flex gap-2">
                       <button
                         disabled={busyJobs.has(job.id) || !completionNotes[job.id]?.trim()}
-                        className="text-sm bg-[#4285F4] text-white px-3 py-1.5 rounded hover:bg-[#357AE8] disabled:opacity-50 transition-colors"
+                        className="text-sm bg-[#012169] text-white px-3 py-1.5 rounded hover:bg-[#011550] disabled:opacity-50 transition-colors"
                         onClick={() => handleConfirmCompletion(job)}
                       >
                         {busyJobs.has(job.id) ? 'Saving...' : 'Confirm Completion →'}
@@ -463,7 +463,7 @@ export default function Jobs({ role, userId }: Props) {
                 ) : (
                   <button
                     disabled={busyJobs.has(job.id)}
-                    className="text-sm border border-[#4285F4] text-[#4285F4] px-3 py-1.5 rounded hover:bg-[#F1F3F4] disabled:opacity-50 transition-colors"
+                    className="text-sm border border-[#012169] text-[#012169] px-3 py-1.5 rounded hover:bg-[#eef1f9] disabled:opacity-50 transition-colors"
                     onClick={() => handleAdvanceStatus(job)}
                   >
                     {busyJobs.has(job.id) ? 'Saving...' : `Mark as ${STATUS_LABEL[STATUS_NEXT[job.status]!]} →`}

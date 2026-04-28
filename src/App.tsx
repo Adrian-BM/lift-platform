@@ -121,17 +121,17 @@ export default function App() {
   if (!profile) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="bg-white rounded-lg shadow-sm p-6 w-full max-w-sm space-y-5">
+        <div className="bg-white rounded-xl shadow-lg p-7 w-full max-w-sm space-y-5">
           <div>
-            <h1 className="text-2xl font-medium text-gray-800">Lift Service</h1>
-            <p className="text-sm text-[#5F6368] mt-1">Sign in to your account</p>
+            <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Lift Service</h1>
+            <p className="text-sm text-gray-500 mt-1">Sign in to your account</p>
           </div>
           <form
             onSubmit={e => { e.preventDefault(); handleSignIn() }}
             className="space-y-3"
           >
             <input
-              className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4285F4] focus:border-transparent"
+              className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169] focus:border-transparent"
               placeholder="Email"
               type="email"
               value={email}
@@ -139,7 +139,7 @@ export default function App() {
             />
             <input
               type="password"
-              className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#4285F4] focus:border-transparent"
+              className="w-full border border-gray-300 rounded-md px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#012169] focus:border-transparent"
               placeholder="Password"
               value={password}
               onChange={e => setPassword(e.target.value)}
@@ -148,14 +148,14 @@ export default function App() {
             <div className="flex gap-3">
               <button
                 type="submit"
-                className="flex-1 bg-[#4285F4] text-white px-4 py-2.5 rounded text-sm font-medium hover:bg-[#357AE8] disabled:opacity-50"
+                className="flex-1 bg-[#012169] text-white px-4 py-2.5 rounded-md text-sm font-medium hover:bg-[#011550] disabled:opacity-50"
                 disabled={loading}
               >
                 {loading ? 'Signing in...' : 'Sign In'}
               </button>
               <button
                 type="button"
-                className="flex-1 border border-[#4285F4] text-[#4285F4] px-4 py-2.5 rounded text-sm font-medium hover:bg-[#F1F3F4] disabled:opacity-50"
+                className="flex-1 border border-[#012169] text-[#012169] px-4 py-2.5 rounded-md text-sm font-medium hover:bg-[#eef1f9] disabled:opacity-50"
                 onClick={handleSignUp}
                 disabled={loading}
               >
@@ -173,9 +173,9 @@ export default function App() {
     <div className="min-h-screen bg-gray-50">
       <Toaster position="top-right" toastOptions={{ duration: 2000, style: { zIndex: 9999 } }} />
       <div className="sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm px-6 py-4 flex items-center justify-between">
-        <span className="text-xl font-bold text-gray-900">Lift Service</span>
+        <span className="text-lg font-semibold text-gray-900 tracking-tight">Lift Service</span>
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[#4285F4] flex items-center justify-center text-white text-xs font-semibold shrink-0">
+          <div className="w-8 h-8 rounded-full bg-[#012169] flex items-center justify-center text-white text-xs font-semibold shrink-0">
             {getInitials(profile.name, profile.email)}
           </div>
           <div className="hidden sm:block leading-tight">
@@ -184,7 +184,7 @@ export default function App() {
               <p className="text-xs text-gray-400">{profile.email}</p>
             )}
           </div>
-          <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-medium">{profile.role}</span>
+          <span className="text-[10px] bg-gray-100 text-gray-500 px-2 py-0.5 rounded font-medium uppercase tracking-wide">{profile.role}</span>
           <button
             className="text-sm text-gray-400 hover:text-gray-600 disabled:opacity-50"
             onClick={handleLogout}

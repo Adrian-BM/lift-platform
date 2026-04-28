@@ -31,7 +31,7 @@ interface Props {
 }
 
 const inputClass =
-  'border border-gray-300 rounded-md px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-[#4285F4] text-gray-800'
+  'border border-gray-300 rounded-md px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-[#012169] text-gray-800'
 const readonlyClass =
   'border border-gray-200 rounded-md px-3 py-2 text-sm w-full bg-gray-50 text-gray-500 cursor-default'
 const labelClass =
@@ -193,7 +193,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
   }
 
   return (
-    <div className="max-w-2xl mx-auto bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+    <div className="max-w-2xl mx-auto bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
 
       {/* Header */}
       <div className="mb-6 pb-5 border-b border-gray-100">
@@ -276,7 +276,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
         </button>
         <button
           disabled={generating}
-          className="text-sm bg-[#4285F4] text-white px-4 py-2 rounded-md hover:bg-[#357AE8] disabled:opacity-60 transition-colors"
+          className="text-sm bg-[#012169] text-white px-4 py-2 rounded-md hover:bg-[#011550] disabled:opacity-60 transition-colors"
           onClick={handleExport}
         >
           {generating ? 'Generating...' : 'Generate PDF'}

@@ -1,17 +1,19 @@
 @import "tailwindcss";
 
 body {
-  font-family: 'Roboto', sans-serif;
-  color: #5F6368;
+  font-family: 'Google Sans', system-ui, -apple-system, sans-serif;
+  color: #374151;
   -webkit-font-smoothing: antialiased;
-  background-color: #ffffff;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #F9FAFB;
 }
 
 button, a {
   transition: background-color 150ms ease-in-out, color 150ms ease-in-out,
-    border-color 150ms ease-in-out, opacity 150ms ease-in-out;
+    border-color 150ms ease-in-out, opacity 150ms ease-in-out,
+    box-shadow 150ms ease-in-out;
 }
 
 input, select, textarea {
-  font-family: 'Roboto', sans-serif;
+  font-family: 'Google Sans', system-ui, -apple-system, sans-serif;
 }

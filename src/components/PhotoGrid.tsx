@@ -26,7 +26,7 @@ export default function PhotoGrid({
           <img
             src={photo.url}
             alt=""
-            className="w-full h-24 object-cover rounded-md cursor-pointer hover:opacity-90 hover:scale-[1.02] transition-all duration-150"
+            className="w-full h-28 object-cover rounded-lg cursor-pointer hover:opacity-90 hover:scale-[1.02] transition-all duration-150"
           />
         </a>
       ))}

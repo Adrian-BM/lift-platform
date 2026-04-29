@@ -1,6 +1,6 @@
 # Lift Service Platform
 
-A web app for managing lift maintenance jobs. Built for lift service companies that still use paper job sheets and want a simple digital way to manage their work.
+Your web app to manage lift maintenance jobs. Built for lift service companies that still use paper job sheets and want a simple digital way to manage their work.
 
 The admin creates jobs, engineers fill a digital worksheet on site, a PDF report is generated automatically, and the customer can download it from their own login. No emails, no printing, no manual steps.
 
@@ -12,7 +12,7 @@ The admin creates jobs, engineers fill a digital worksheet on site, a PDF report
 - No more paper job sheets or handwritten reports
 - Engineers fill in and complete the report directly on site
 - Customers can access their service reports without asking for them
-- Everything is stored in one place and easy to find
+- Everything is in one place and easy to find
 
 ---
 

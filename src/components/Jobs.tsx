@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, lazy, Suspense } from 'react'
 import {
   getJobs, createJob, updateJobStatus, updateJobNotes,
   reassignJob, getEngineers, getCustomers, assignRole,
   formatJobTitle, isValidTitle,
 } from '../lib/jobs'
 import { getPhotoCounts } from '../lib/photos'
-import PdfEditor from './PdfEditor'
+const PdfEditor = lazy(() => import('./PdfEditor'))
 import toast from 'react-hot-toast'
 import type { Job, JobType, JobStatus } from '../lib/jobs'
 
@@ -514,13 +514,15 @@ export default function Jobs({ role, userId }: Props) {
             {activeJobId === job.id && (
               <div className="mt-4 pt-4 border-t border-black/5">
                 <div className="bg-white/60 rounded-lg p-2 sm:p-4">
-                  <PdfEditor
-                    jobId={job.id}
-                    jobType={job.type}
-                    jobStatus={job.status}
-                    jobTitle={job.title}
-                    engineerEmail={job.engineer?.email ?? null}
-                  />
+                  <Suspense fallback={<p className="text-sm text-gray-400 py-4 text-center">Loading worksheet...</p>}>
+                    <PdfEditor
+                      jobId={job.id}
+                      jobType={job.type}
+                      jobStatus={job.status}
+                      jobTitle={job.title}
+                      engineerEmail={job.engineer?.email ?? null}
+                    />
+                  </Suspense>
                 </div>
               </div>
             )}

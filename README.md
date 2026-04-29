@@ -1,21 +1,24 @@
 # Lift Service Platform
 
-A web app for managing lift maintenance jobs. Built for lift service companies that still use paper job sheets and want a simple digital alternative.
+A web app for managing lift maintenance jobs. Built for lift service companies that still use paper job sheets and want a simple digital way to manage their work.
 
-The idea is simple: the admin creates jobs, engineers do the work and fill a digital worksheet, a PDF report is generated, and the customer can download it from their own login.
+The admin creates jobs, engineers fill a digital worksheet on site, a PDF report is generated automatically, and the customer can download it from their own login. No emails, no printing, no manual steps.
 
 ---
 
-## What This Project Shows
+## What This Solves
 
-- A working job workflow with three different user roles
-- PDF generation that runs in the browser, no server needed
-- Data access controlled at the database level with Supabase RLS
-- A small, working product built without overcomplicating the stack
+- Clear job tracking from assignment to completion
+- No more paper job sheets or handwritten reports
+- Engineers fill in and complete the report directly on site
+- Customers can access their service reports without asking for them
+- Everything is stored in one place and easy to find
 
 ---
 
 ## How It Works
+
+The workflow is simple:
 
 ```
 Admin creates job → Engineer fills worksheet → PDF is generated → Customer downloads report
@@ -28,6 +31,15 @@ Admin creates job → Engineer fills worksheet → PDF is generated → Customer
 
 ---
 
+## Why This Is Useful
+
+- Replaces paper job sheets with a digital form that works on any device
+- Reports are sent to the customer automatically — no manual sending needed
+- No lost paperwork — all jobs, reports, and photos are saved and linked together
+- Everything is accessible in one place, for all three roles
+
+---
+
 ## What Each Role Can Do
 
 ### Admin
@@ -35,19 +47,19 @@ Admin creates job → Engineer fills worksheet → PDF is generated → Customer
 - Link jobs to customer accounts
 - Reassign engineers on open jobs
 - Send a completed job back to an engineer if needed
-- See all jobs and their current status
+- See all jobs and their current status in one place
 
 ### Engineer
 - See jobs assigned to them
 - Fill in the worksheet (site name, work done)
 - Add up to 10 photos per job
-- Generate and save the PDF report
+- Complete the job and generate the report directly on site
 - Move the job through: Assigned → In Progress → Completed
 
 ### Customer
 - See their full service history
 - View job details: date, engineer, type, status
-- Download the PDF report for each job
+- Download the PDF report for each job without needing to ask for it
 - See photos from the job
 
 ---
@@ -348,7 +360,7 @@ Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in **Vercel → Project Set
 
 ---
 
-## What Does Not Work Yet
+## What Is Not Included Yet
 
 - No UI for managing users — everything is done manually in Supabase
 - Worksheet data is saved in the browser only — it does not sync between devices

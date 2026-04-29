@@ -226,8 +226,9 @@ export default function Jobs({ role, userId }: Props) {
   )
 
   const filteredJobs = sortedJobs
-    .filter(j => statusFilter === 'all' || j.status === statusFilter)
+    .filter(j => j.id === activeJobId || statusFilter === 'all' || j.status === statusFilter)
     .filter(j => {
+      if (j.id === activeJobId) return true
       if (!search.trim()) return true
       const q = search.toLowerCase()
       const cust = customerMap[j.customer_id ?? '']

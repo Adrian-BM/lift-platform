@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import { uploadPdf } from '../lib/documents'
+import { uploadPdf, getDocuments } from '../lib/documents'
+import type { Document } from '../lib/documents'
 import { getPhotos, uploadPhoto, deletePhoto } from '../lib/photos'
 import type { Photo } from '../lib/photos'
 import PhotoGrid from './PhotoGrid'
@@ -33,16 +34,20 @@ interface Props {
 const MAX_PHOTOS = 10
 
 const inputClass =
-  'border border-gray-300 rounded-md px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-[#012169] text-gray-800'
+  'border border-gray-300 rounded-md px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800'
 const readonlyClass =
-  'border border-gray-200 rounded-md px-3 py-2 text-sm w-full bg-gray-50 text-gray-500 cursor-default'
+  'border border-gray-200 rounded-md px-3 py-2 text-sm w-full bg-white text-gray-500 cursor-default'
 const labelClass =
-  'block text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-1'
+  'block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1'
+const sectionTitleClass =
+  'text-sm font-semibold text-gray-700'
 
 export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, engineerEmail }: Props) {
   const [fields, setFields] = useState<Field[]>(() => makeInitialFields(jobTitle, engineerEmail))
   const [generating, setGenerating] = useState(false)
   const [generated, setGenerated] = useState(false)
+  const [existingReport, setExistingReport] = useState<Document | null>(null)
+  const [checkingReport, setCheckingReport] = useState(true)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [uploading, setUploading] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
@@ -75,10 +80,24 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
   }, [jobId])
 
   useEffect(() => {
-    getPhotos(jobId).then(({ photos: loaded }) => setPhotos(loaded ?? []))
+    console.log('[PdfEditor] fetching photos for job', jobId)
+    getPhotos(jobId).then(({ photos: loaded }) => {
+      setPhotos(loaded ?? [])
+    })
   }, [jobId])
 
-  // Select file → show preview, don't upload yet
+  useEffect(() => {
+    console.log('Photos in state:', photos)
+  }, [photos])
+
+  useEffect(() => {
+    setCheckingReport(true)
+    getDocuments(jobId).then(({ documents }) => {
+      setExistingReport(documents?.[0] ?? null)
+      setCheckingReport(false)
+    })
+  }, [jobId])
+
   function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -100,6 +119,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
       toast.error(error.message || 'Upload failed')
     } else if (photo) {
       setPhotos(prev => [photo, ...prev])
+      toast.success('Photo uploaded')
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setPendingFile(null)
@@ -114,12 +134,15 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
   }
 
   async function handleDeletePhoto(photo: Photo) {
+    console.log('[PdfEditor] handleDeletePhoto', photo.id)
+    setPhotos(prev => prev.filter(p => p.id !== photo.id))
     const { error } = await deletePhoto(photo)
     if (error) {
+      console.error('[PdfEditor] delete failed, restoring photo', error)
+      setPhotos(prev => [photo, ...prev])
       toast.error('Failed to delete photo')
       return
     }
-    setPhotos(prev => prev.filter(p => p.id !== photo.id))
     toast.success('Photo deleted')
   }
 
@@ -217,75 +240,79 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
 
       try {
         await uploadPdf(jobId, blob, fileName)
-        toast.success('PDF saved and downloaded')
+        toast.success('Report generated successfully')
+        const { documents: refreshed } = await getDocuments(jobId)
+        setExistingReport(refreshed?.[0] ?? null)
       } catch (err) {
         console.error(err)
-        toast.error('PDF downloaded (upload failed)')
+        toast.error('Report downloaded but failed to save')
       }
 
       setGenerated(true)
+    } catch {
+      toast.error('Failed to generate report')
     } finally {
       setGenerating(false)
     }
   }
 
   return (
-    <div className="w-full bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm">
+    <div className="w-full bg-white border border-gray-200 rounded-xl shadow-sm divide-y divide-gray-100">
 
-      {/* Header */}
-      <div className="mb-6 pb-5 border-b border-gray-100">
-        <h2 className="text-base font-semibold text-gray-800">Service Report</h2>
-        <p className="text-sm text-gray-500 mt-0.5">{jobTitle}</p>
+      {/* ── Card header ── */}
+      <div className="px-5 py-4">
+        <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-0.5">Service Worksheet</p>
+        <h2 className="text-base font-bold text-gray-900 leading-tight">{jobTitle}</h2>
         {engineerEmail && (
           <p className="text-xs text-gray-400 mt-0.5">{engineerEmail}</p>
         )}
       </div>
 
-      {/* Job details (read-only) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* ── Section 1: Job Details ── */}
+      <div className="px-5 py-5">
+        <h3 className={`${sectionTitleClass} mb-3`}>Job Details</h3>
+        <div className="bg-gray-50 rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={labelClass}>Job Reference</label>
+            <input className={readonlyClass} value={getValue('jobReference')} readOnly />
+          </div>
+          <div>
+            <label className={labelClass}>Engineer</label>
+            <input className={readonlyClass} value={getValue('engineerName')} readOnly />
+          </div>
+        </div>
+      </div>
+
+      {/* ── Section 2: Work Performed ── */}
+      <div className="px-5 py-5 space-y-4">
+        <h3 className={sectionTitleClass}>Work Performed</h3>
         <div>
-          <label className={labelClass}>Job Reference</label>
-          <input className={readonlyClass} value={getValue('jobReference')} readOnly />
+          <label className={labelClass}>Site</label>
+          <input
+            className={inputClass}
+            value={getValue('site')}
+            placeholder="e.g. Building A, Floor 3"
+            onChange={e => handleChange('site', e.target.value)}
+          />
         </div>
         <div>
-          <label className={labelClass}>Engineer</label>
-          <input className={readonlyClass} value={getValue('engineerName')} readOnly />
+          <label className={labelClass}>Work Description</label>
+          <textarea
+            className={`${inputClass} min-h-[140px] resize-none`}
+            value={getValue('workDescription')}
+            placeholder="Describe the work carried out..."
+            onChange={e => handleChange('workDescription', e.target.value)}
+          />
         </div>
       </div>
 
-      {/* Site */}
-      <div className="mt-5">
-        <label className={labelClass}>Site</label>
-        <input
-          className={inputClass}
-          value={getValue('site')}
-          placeholder="e.g. Building A, Floor 3"
-          onChange={e => handleChange('site', e.target.value)}
-        />
-      </div>
-
-      {/* Work description */}
-      <div className="mt-5">
-        <label className={labelClass}>Work Description</label>
-        <textarea
-          className={`${inputClass} min-h-[140px] resize-none`}
-          value={getValue('workDescription')}
-          placeholder="Describe the work carried out..."
-          onChange={e => handleChange('workDescription', e.target.value)}
-        />
-      </div>
-
-      {/* Photos */}
-      <div className="mt-6 pt-5 border-t border-gray-100">
-
-        <div className="flex items-center justify-between mb-2">
-          <p className={labelClass}>Photos</p>
-          <span className="text-xs text-gray-400">{photoCount} / {MAX_PHOTOS}</span>
+      {/* ── Section 3: Upload Evidence ── */}
+      <div className="px-5 py-5">
+        <div className="flex items-center justify-between mb-1">
+          <h3 className={sectionTitleClass}>Upload Evidence</h3>
+          <span className="text-xs text-gray-400 font-medium">{photoCount} / {MAX_PHOTOS}</span>
         </div>
-
-        <p className="text-xs text-gray-400 mb-3">
-          Upload photos as evidence of the work carried out.
-        </p>
+        <p className="text-xs text-gray-400 mb-4">Attach photos as evidence of the work carried out.</p>
 
         <input
           ref={fileInputRef}
@@ -295,19 +322,18 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
           onChange={handlePhotoSelect}
         />
 
-        {/* Upload button — hidden while preview is shown */}
         {!previewUrl && (
           <button
             type="button"
             disabled={uploading || !canUpload}
-            className={`text-sm px-3 py-1.5 rounded-md transition-colors ${
+            className={`text-sm px-4 py-2 rounded-md font-medium transition-colors ${
               canUpload
                 ? 'border border-gray-300 text-gray-600 hover:bg-gray-50'
                 : 'bg-gray-100 text-gray-400 cursor-not-allowed'
             }`}
             onClick={() => fileInputRef.current?.click()}
           >
-            Upload photo
+            + Add Photo
           </button>
         )}
 
@@ -315,7 +341,6 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
           <p className="text-xs text-gray-400 mt-2">Maximum number of photos reached</p>
         )}
 
-        {/* Preview before confirming upload */}
         {previewUrl && (
           <div className="border border-gray-200 rounded-lg overflow-hidden">
             <img
@@ -327,7 +352,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
               <button
                 type="button"
                 disabled={uploading}
-                className="text-sm bg-[#012169] text-white px-4 py-1.5 rounded-md font-medium hover:bg-[#011550] disabled:opacity-50 transition-colors"
+                className="text-sm bg-blue-600 text-white px-4 py-1.5 rounded-md font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
                 onClick={handleConfirmUpload}
               >
                 {uploading ? 'Uploading...' : 'Upload'}
@@ -344,9 +369,8 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
           </div>
         )}
 
-        {/* Photo grid with delete + drag-to-reorder */}
         {photos.length > 0 && (
-          <div className="mt-3">
+          <div className="mt-4">
             <PhotoGrid
               photos={photos}
               onDelete={handleDeletePhoto}
@@ -356,28 +380,71 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
         )}
       </div>
 
-      {/* Action bar */}
-      <div className="flex justify-between items-center mt-6 pt-5 border-t border-gray-100">
-        <button
-          className="text-sm border border-gray-300 text-gray-600 px-4 py-2 rounded-md hover:bg-gray-50 transition-colors"
-          onClick={handleSave}
-        >
-          Save
-        </button>
-        <button
-          disabled={generating}
-          className="text-sm bg-[#012169] text-white px-4 py-2 rounded-md hover:bg-[#011550] disabled:opacity-60 transition-colors"
-          onClick={handleExport}
-        >
-          {generating ? 'Generating...' : 'Generate PDF'}
-        </button>
+      {/* ── Section 4: Complete Report ── */}
+      <div className="px-5 py-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className={sectionTitleClass}>Complete Report</h3>
+          <button
+            className="text-xs border border-gray-300 text-gray-500 px-3 py-1.5 rounded-md hover:bg-gray-50 transition-colors"
+            onClick={handleSave}
+          >
+            Save Draft
+          </button>
+        </div>
+
+        <div className="border-t border-gray-100 pt-4">
+          {checkingReport ? (
+            <p className="text-xs text-gray-400">Checking report...</p>
+          ) : existingReport ? (
+            <>
+              <p className="text-sm text-gray-500 mb-3">
+                A report has already been generated for this job.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <a
+                  href={existingReport.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 text-center bg-blue-600 text-white py-2.5 rounded-md text-sm font-semibold shadow-sm hover:bg-blue-700 transition-colors"
+                >
+                  View Report
+                </a>
+                <button
+                  disabled={generating}
+                  className="flex-1 text-sm border border-gray-300 text-gray-600 py-2.5 rounded-md font-medium hover:bg-gray-50 disabled:opacity-60 transition-colors"
+                  onClick={handleExport}
+                >
+                  {generating ? 'Generating...' : 'Regenerate Report'}
+                </button>
+              </div>
+              {generated && (
+                <p className="mt-3 text-xs text-emerald-600 font-medium text-center">
+                  Report regenerated successfully
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-gray-500 mb-3">
+                This will finalise the job and generate the service report.
+              </p>
+              <button
+                disabled={generating}
+                className="w-full bg-blue-600 text-white py-3 rounded-md text-sm font-semibold shadow-sm hover:bg-blue-700 disabled:opacity-60 transition-colors"
+                onClick={handleExport}
+              >
+                {generating ? 'Generating...' : 'Complete & Generate Report'}
+              </button>
+              {generated && (
+                <p className="mt-3 text-xs text-emerald-600 font-medium text-center">
+                  Report generated successfully
+                </p>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
-      {generated && (
-        <p className="mt-3 text-xs text-emerald-600 font-medium text-right">
-          Report generated successfully
-        </p>
-      )}
     </div>
   )
 }

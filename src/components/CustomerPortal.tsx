@@ -7,20 +7,20 @@ import type { Job } from '../lib/jobs'
 import type { Document } from '../lib/documents'
 import type { Photo } from '../lib/photos'
 
-const STATUS_BORDER: Record<string, string> = {
-  assigned:    'border-l-[3px] border-l-gray-300',
-  in_progress: 'border-l-[3px] border-l-[#012169]',
-  completed:   'border-l-[3px] border-l-emerald-500',
+const STATUS_CARD: Record<string, string> = {
+  assigned:    'border-gray-200 border-l-4 border-l-gray-300',
+  in_progress: 'border-gray-200 border-l-4 border-l-blue-500',
+  completed:   'border-gray-200 border-l-4 border-l-green-500',
 }
 
 const STATUS_BADGE: Record<string, string> = {
   assigned:    'bg-gray-100 text-gray-600',
-  in_progress: 'bg-[#e8edf7] text-[#012169]',
-  completed:   'bg-emerald-50 text-emerald-700',
+  in_progress: 'bg-blue-100 text-blue-700',
+  completed:   'bg-emerald-100 text-emerald-700',
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  assigned:    'Assigned',
+  assigned:    'Scheduled',
   in_progress: 'In Progress',
   completed:   'Completed',
 }
@@ -43,12 +43,11 @@ function documentLabel(doc: Document) {
   return `Service Report – ${formatDate(doc.created_at)}`
 }
 
-function Field({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+function DocIcon() {
   return (
-    <div>
-      <span className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">{label}</span>
-      <p className={`mt-0.5 text-sm ${muted ? 'text-gray-400 italic' : 'text-gray-700'}`}>{value}</p>
-    </div>
+    <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+    </svg>
   )
 }
 
@@ -80,11 +79,15 @@ export default function CustomerPortal() {
   }, [])
 
   if (loading) {
-    return <p className="text-sm text-gray-400">Loading...</p>
+    return (
+      <div className="py-12 flex items-center justify-center">
+        <p className="text-sm text-gray-400">Loading your service records...</p>
+      </div>
+    )
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
 
       {/* Page header */}
       <div>
@@ -92,8 +95,12 @@ export default function CustomerPortal() {
         <p className="text-sm text-gray-500 mt-0.5">Your lift maintenance and service records</p>
       </div>
 
+      {/* Empty state */}
       {jobs.length === 0 && (
-        <p className="text-sm text-gray-400">No service records found for this account.</p>
+        <div className="py-16 text-center bg-white rounded-xl border border-gray-200 shadow-sm">
+          <p className="text-base font-medium text-gray-500">No service records available yet</p>
+          <p className="text-sm text-gray-400 mt-1">Your service history will appear here once work has been completed.</p>
+        </div>
       )}
 
       {jobs.map(job => {
@@ -107,85 +114,93 @@ export default function CustomerPortal() {
         return (
           <div
             key={job.id}
-            className={`bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 ${STATUS_BORDER[job.status] ?? 'border-l-[3px] border-l-gray-200'}`}
+            className={`bg-white rounded-xl shadow-sm border p-5 transition-all duration-200 ${STATUS_CARD[job.status] ?? 'border-gray-200'}`}
           >
-            {/* Title + status badge */}
-            <div className="flex justify-between items-start gap-3">
-              <p className="text-base font-semibold text-gray-800 leading-snug break-words">
+
+            {/* ── Header: title + status ── */}
+            <div className="flex items-start justify-between gap-4">
+              <h3 className="text-[17px] font-bold text-gray-900 leading-tight tracking-tight break-words">
                 {formatJobTitle(job)}
-              </p>
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                <span className={`text-xs px-2 py-1 rounded-full font-medium ${STATUS_BADGE[job.status] ?? 'bg-gray-100 text-gray-500'}`}>
-                  {STATUS_LABEL[job.status] ?? job.status}
-                </span>
-                {jobPhotos.length > 0 && (
-                  <span className="text-[11px] text-gray-400">{jobPhotos.length} photos</span>
-                )}
+              </h3>
+              <span className={`shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide ${STATUS_BADGE[job.status] ?? 'bg-gray-100 text-gray-600'}`}>
+                {STATUS_LABEL[job.status] ?? job.status}
+              </span>
+            </div>
+
+            {/* ── Date · type · engineer ── */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-sm text-gray-500">
+              <span className="font-medium text-gray-700">{formatDate(job.created_at)}</span>
+              <span className="text-gray-300">·</span>
+              <span>{TYPE_LABEL[job.type] ?? job.type}</span>
+              {job.engineer && (
+                <>
+                  <span className="text-gray-300">·</span>
+                  <span>{job.engineer.name ?? job.engineer.email}</span>
+                </>
+              )}
+            </div>
+
+            {/* ── Work summary ── */}
+            {job.notes && (
+              <div className="mt-4 pl-3 border-l-2 border-gray-200">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Work Summary</p>
+                <p className="text-sm text-gray-600 leading-relaxed">{job.notes}</p>
               </div>
-            </div>
-
-            {/* Metadata row */}
-            <div className="flex flex-wrap gap-x-6 gap-y-3 mt-4">
-              <Field label="Type"     value={TYPE_LABEL[job.type] ?? job.type} />
-              <Field label="Date"     value={formatDate(job.created_at)} />
-              <Field
-                label="Engineer"
-                value={job.engineer?.name ?? job.engineer?.email ?? 'Not assigned'}
-                muted={!job.engineer}
-              />
-            </div>
-
-            {/* Work summary */}
-            <div className="mt-4">
-              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Work Summary</span>
-              <p className={`mt-1 text-sm ${job.notes ? 'text-gray-700' : 'text-gray-400 italic'}`}>
-                {job.notes ?? 'Routine maintenance completed. No issues reported.'}
-              </p>
-            </div>
-
-            {/* Completion indicator */}
-            {isSignedOff && (
-              <p className="mt-3 text-xs text-emerald-600 font-medium">
-                Completed · Report available · Signed off
-              </p>
             )}
 
-            {/* Report section */}
-            <div className="mt-6 pt-4 border-t border-gray-100">
-              <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-3">Service Report</p>
+            {/* ── Signed-off indicator ── */}
+            {isSignedOff && (
+              <div className="mt-4 flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-emerald-500" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+                <span className="text-xs font-semibold text-emerald-600">Completed · Signed off</span>
+              </div>
+            )}
+
+            {/* ── Service report ── */}
+            <div className="mt-5 pt-4 border-t border-gray-100">
+              <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-3">Service Report</p>
+
               {!latest ? (
-                <p className="text-xs text-gray-400">
-                  No reports available yet. Reports will appear here once a service is completed.
+                <p className="text-xs text-gray-400 italic">
+                  No report available yet — will appear here once the service is completed.
                 </p>
               ) : (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-700 truncate">{documentLabel(latest)}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">Latest Report</p>
+
+                  {/* Latest report row */}
+                  <div className="flex items-center gap-3 bg-gray-50 rounded-lg p-3">
+                    <div className="shrink-0 w-9 h-9 rounded-md bg-blue-50 flex items-center justify-center">
+                      <DocIcon />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-gray-800">Service Report</p>
+                      <p className="text-xs text-gray-400 truncate mt-0.5">{latest.file_name}</p>
                     </div>
                     <a
                       href={latest.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="shrink-0 text-sm border border-[#012169] text-[#012169] px-3 py-1.5 rounded-md hover:bg-[#eef1f9] transition-colors"
+                      className="shrink-0 text-sm bg-blue-600 text-white px-3 py-1.5 rounded-md font-medium hover:bg-blue-700 transition-colors whitespace-nowrap"
                     >
-                      View Report
+                      View Service Report
                     </a>
                   </div>
 
+                  {/* Previous reports */}
                   {previous.length > 0 && (
-                    <div className="pt-2 border-t border-gray-50">
-                      <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-2">Previous Reports</p>
+                    <div className="pt-1">
+                      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-2">Previous Reports</p>
                       <ul className="space-y-1.5">
                         {previous.map(doc => (
                           <li key={doc.id} className="flex items-center justify-between gap-3">
-                            <p className="text-xs text-gray-500">{documentLabel(doc)}</p>
+                            <p className="text-xs text-gray-500 min-w-0 truncate">{documentLabel(doc)}</p>
                             <a
                               href={doc.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="shrink-0 text-xs text-[#012169] hover:underline"
+                              className="shrink-0 text-xs text-blue-600 font-medium hover:underline"
                             >
                               View
                             </a>
@@ -199,15 +214,21 @@ export default function CustomerPortal() {
                       )}
                     </div>
                   )}
+
                 </div>
               )}
             </div>
 
-            {/* Photos */}
-            <div className="mt-6 pt-4 border-t border-gray-100">
-              <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-3">Photos from this service</p>
-              <PhotoGrid photos={jobPhotos} />
-            </div>
+            {/* ── Photos ── */}
+            {jobPhotos.length > 0 && (
+              <div className="mt-5 pt-4 border-t border-gray-100">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-3">
+                  Photos · {jobPhotos.length}
+                </p>
+                <PhotoGrid photos={jobPhotos} />
+              </div>
+            )}
+
           </div>
         )
       })}

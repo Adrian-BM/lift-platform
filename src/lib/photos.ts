@@ -24,6 +24,8 @@ export async function getPhotos(jobId: string) {
     url: supabase.storage.from('photos').getPublicUrl(photo.storage_path).data.publicUrl,
   }))
 
+  console.log('Fetched photos:', photos.map(p => ({ id: p.id, storage_path: p.storage_path })))
+
   return { photos, error: null }
 }
 
@@ -44,18 +46,22 @@ export async function getPhotoCounts(jobIds: string[]): Promise<Record<string, n
 }
 
 export async function deletePhoto(photo: Photo) {
-  const { error: storageError } = await supabase.storage
+  console.log('Deleting exact photo object:', photo)
+
+  const storageResult = await supabase.storage
     .from('photos')
     .remove([photo.storage_path])
 
-  if (storageError) return { error: storageError }
+  console.log('Storage delete result:', storageResult)
 
-  const { error: dbError } = await supabase
+  const dbResult = await supabase
     .from('photos')
     .delete()
     .eq('id', photo.id)
 
-  return { error: dbError ?? null }
+  console.log('DB delete result:', dbResult)
+
+  return { error: dbResult.error ?? null }
 }
 
 export async function uploadPhoto(jobId: string, file: File) {

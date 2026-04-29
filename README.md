@@ -1,58 +1,67 @@
 # Lift Service Platform
 
-A mobile-first web application for managing lift service jobs, engineer worksheets, and customer document access.
+A web app for managing lift maintenance jobs. Built for lift service companies that still use paper job sheets and want a simple digital alternative.
+
+The idea is simple: the admin creates jobs, engineers do the work and fill a digital worksheet, a PDF report is generated, and the customer can download it from their own login.
 
 ---
 
-## Why This Exists
+## What This Project Shows
 
-Lift service companies traditionally rely on paper-based workflows — handwritten job sheets, printed reports, and manual filing. This platform replaces that process with a lightweight digital system that provides:
-
-- **Traceability** — every job, status change, and report is recorded and timestamped
-- **Accountability** — engineers are assigned and tracked per job
-- **Speed** — worksheets are filled on-device and PDFs are generated and stored instantly
-- **Customer access** — clients can download their service reports without any manual distribution
-
-This is an MVP, built for operational simplicity over architectural complexity.
+- A working job workflow with three different user roles
+- PDF generation that runs in the browser, no server needed
+- Data access controlled at the database level with Supabase RLS
+- A small, working product built without overcomplicating the stack
 
 ---
 
-## Overview
+## How It Works
 
-Three-role platform:
+```
+Admin creates job → Engineer fills worksheet → PDF is generated → Customer downloads report
+```
 
-| Role | Capabilities |
-|---|---|
-| **Admin** | Create and assign jobs, reassign engineers, manage workflow, access all worksheets |
-| **Engineer** | View assigned jobs, update job status, fill worksheets, upload photos, generate PDFs |
-| **Customer** | View service history, download generated service reports |
+1. **Admin** creates a job, picks an engineer, and links it to a customer if needed
+2. **Engineer** opens the job, fills in the site and work details, adds photos, and marks the job as complete
+3. A PDF service report is created in the browser and saved automatically
+4. **Customer** logs in and downloads the report from their service history
+
+---
+
+## What Each Role Can Do
+
+### Admin
+- Create jobs and assign them to engineers
+- Link jobs to customer accounts
+- Reassign engineers on open jobs
+- Send a completed job back to an engineer if needed
+- See all jobs and their current status
+
+### Engineer
+- See jobs assigned to them
+- Fill in the worksheet (site name, work done)
+- Add up to 10 photos per job
+- Generate and save the PDF report
+- Move the job through: Assigned → In Progress → Completed
+
+### Customer
+- See their full service history
+- View job details: date, engineer, type, status
+- Download the PDF report for each job
+- See photos from the job
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
+| | |
 |---|---|
 | Frontend | React 19 + TypeScript + Vite |
 | Styling | Tailwind CSS v4 |
-| Auth + Database | Supabase (PostgreSQL + Auth) |
-| Storage | Supabase Storage (`documents` + `photos` buckets) |
-| PDF generation | pdf-lib (client-side, in-browser) |
+| Auth + Database | Supabase (PostgreSQL + RLS) |
+| File Storage | Supabase Storage |
+| PDF generation | pdf-lib (runs in the browser) |
 | Notifications | react-hot-toast |
-| Font | Google Sans (Google Fonts) |
-
----
-
-## Features
-
-- **Role-based auth** — Email/password login; role assigned in `profiles` table
-- **Job workflow** — `assigned → in_progress → completed`; admin can return completed jobs to engineer
-- **Engineer reassignment** — Admin can reassign any non-completed job to a different engineer
-- **Worksheet editor** — Form-based field editor with fields pre-populated from job data; auto-saved to `localStorage` per job
-- **PDF generation** — Generates a structured A4 service report; downloads immediately and uploads to Supabase Storage
-- **Photo uploads** — Engineers can attach up to 10 photos per job; supports preview before upload, delete, and drag-to-reorder
-- **Customer portal** — Customers see their service history with file name, date, and direct PDF download per document
-- **Filtering** — Job list supports text search and quick-filter pills by status
 
 ---
 
@@ -60,22 +69,22 @@ Three-role platform:
 
 ```
 src/
-├── App.tsx                  # Auth shell, role-based routing
-├── main.tsx                 # Entry point
-├── index.css                # Global styles (Google Sans, transitions)
+├── App.tsx                  # Login, session, role-based routing
+├── main.tsx
+├── index.css
 │
 ├── lib/
-│   ├── supabase.ts          # Supabase client initialisation
+│   ├── supabase.ts          # Supabase client
 │   ├── profile.ts           # getProfile()
-│   ├── jobs.ts              # Job CRUD, getEngineers, getCustomers, assignRole
-│   ├── documents.ts         # uploadPdf, getDocuments
-│   └── photos.ts            # getPhotos, uploadPhoto, deletePhoto, getPhotoCounts
+│   ├── jobs.ts              # Job CRUD, engineers, customers
+│   ├── documents.ts         # PDF upload and retrieval
+│   └── photos.ts            # Photo upload, delete, counts
 │
 └── components/
-    ├── Jobs.tsx             # Job list + create form (admin/engineer views)
-    ├── PdfEditor.tsx        # Worksheet form editor + PDF export + photo management
-    ├── PhotoGrid.tsx        # Photo grid with delete overlay and drag-to-reorder
-    └── CustomerPortal.tsx   # Service history + PDF download links
+    ├── Jobs.tsx             # Job list and actions (admin + engineer)
+    ├── PdfEditor.tsx        # Worksheet form, photos, PDF export
+    ├── PhotoGrid.tsx        # Photo grid with delete and reorder
+    └── CustomerPortal.tsx   # Service history for customers
 ```
 
 ---
@@ -84,13 +93,11 @@ src/
 
 ### `profiles`
 
-Automatically populated on sign-up via a Supabase trigger. Role must be set manually after account creation.
-
 | Column | Type | Notes |
 |---|---|---|
 | `id` | uuid | References `auth.users` |
 | `email` | text | |
-| `name` | text | Nullable |
+| `name` | text | Optional |
 | `role` | text | `admin` \| `engineer` \| `customer` |
 
 ### `jobs`
@@ -102,41 +109,40 @@ Automatically populated on sign-up via a Supabase trigger. Role must be set manu
 | `type` | text | `callout` \| `repair` \| `service` |
 | `status` | text | `assigned` \| `in_progress` \| `completed` |
 | `engineer_id` | uuid | References `profiles(id)` |
-| `customer_id` | uuid | References `profiles(id)`, nullable |
-| `created_by` | uuid | References `profiles(id)` |
-| `notes` | text | Nullable |
+| `customer_id` | uuid | Optional |
+| `notes` | text | Work description, added on completion |
 | `created_at` | timestamptz | |
 | `started_at` | timestamptz | Set when status → `in_progress` |
 | `completed_at` | timestamptz | Set when status → `completed` |
 
 ### `documents`
 
-One document per job, enforced by upsert on `job_id`.
+One report per job. Re-generating a report overwrites the previous one.
 
 | Column | Type | Notes |
 |---|---|---|
-| `id` | uuid | Primary key |
-| `job_id` | uuid | References `jobs(id) on delete cascade` |
-| `file_name` | text | e.g. `report-{jobId}.pdf` |
-| `storage_path` | text | Path in `documents` bucket: `{jobId}/{fileName}` |
+| `id` | uuid | |
+| `job_id` | uuid | `on delete cascade` |
+| `file_name` | text | `report-{jobId}.pdf` |
+| `storage_path` | text | `{jobId}/{fileName}` |
 | `created_at` | timestamptz | |
 
 ### `photos`
 
-Up to 10 photos per job, ordered by `created_at` descending.
+Up to 10 per job, ordered newest first.
 
 | Column | Type | Notes |
 |---|---|---|
-| `id` | uuid | Primary key |
-| `job_id` | uuid | References `jobs(id) on delete cascade` |
-| `storage_path` | text | Path in `photos` bucket: `{jobId}/{uuid}.jpg` |
+| `id` | uuid | |
+| `job_id` | uuid | `on delete cascade` |
+| `storage_path` | text | `{jobId}/{uuid}.jpg` |
 | `created_at` | timestamptz | |
 
 ---
 
 ## Supabase Setup
 
-### 1. Run migrations
+### 1. Create the tables
 
 ```sql
 create table profiles (
@@ -176,16 +182,16 @@ create table photos (
 );
 ```
 
-### 2. Enable RLS and create policies
+### 2. Set up row-level security
+
+Each user can only see and change the data they are allowed to. This is enforced at the database level.
 
 ```sql
 -- Profiles
 alter table profiles enable row level security;
 
 create policy "Users can read all profiles"
-  on profiles for select
-  to authenticated
-  using (true);
+  on profiles for select to authenticated using (true);
 
 create policy "Admins can update profiles"
   on profiles for update
@@ -199,12 +205,10 @@ create policy "Admins can manage all jobs"
   using (exists (select 1 from profiles where id = auth.uid() and role = 'admin'));
 
 create policy "Engineers can view and update assigned jobs"
-  on jobs for all
-  using (engineer_id = auth.uid());
+  on jobs for all using (engineer_id = auth.uid());
 
 create policy "Customers can view their jobs"
-  on jobs for select
-  using (customer_id = auth.uid());
+  on jobs for select using (customer_id = auth.uid());
 
 -- Documents
 alter table documents enable row level security;
@@ -245,40 +249,31 @@ create policy "Customers can view their job photos"
   ));
 ```
 
-### 3. Storage buckets
+### 3. Create storage buckets
 
-#### `documents` bucket (public)
-
-Required for customer PDF download links.
+Both buckets need to be **public** so that download links work.
 
 ```sql
+-- documents bucket
 update storage.buckets set public = true where name = 'documents';
 
 create policy "Authenticated users can upload documents"
-  on storage.objects for insert
-  to authenticated
+  on storage.objects for insert to authenticated
   with check (bucket_id = 'documents');
-```
 
-#### `photos` bucket (public)
-
-Required for photo display in the customer portal.
-
-```sql
+-- photos bucket
 update storage.buckets set public = true where name = 'photos';
 
 create policy "Authenticated users can upload photos"
-  on storage.objects for insert
-  to authenticated
+  on storage.objects for insert to authenticated
   with check (bucket_id = 'photos');
 
 create policy "Authenticated users can delete photos"
-  on storage.objects for delete
-  to authenticated
+  on storage.objects for delete to authenticated
   using (bucket_id = 'photos');
 ```
 
-> **RLS note:** Storage upload/delete policies must use `to authenticated` (not `to public`). A `403` error on upload or delete almost always means the storage policy is missing or incorrectly scoped.
+> **Important:** Storage policies must use `to authenticated`, not `to public`. If you get a `403` when uploading or deleting, this is almost always the reason.
 
 ---
 
@@ -291,35 +286,20 @@ VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
-Both values are found in your Supabase project under **Settings → API**.
+You can find both values in your Supabase project under **Settings → API**.
 
 ---
 
-## Getting Started
+## Running Locally
 
 ```bash
-# 1. Clone the repository
-git clone <repo-url>
-cd lift-poc
-
-# 2. Install dependencies
 npm install
 
-# 3. Configure environment variables
 cp .env.example .env
-# Edit .env with your Supabase URL and anon key
+# Fill in your Supabase URL and anon key
 
-# 4. Set up Supabase
-#    - Create a new Supabase project
-#    - Run the SQL migrations (see "Supabase Setup" above)
-#    - Enable RLS policies
-#    - Create storage buckets: documents (public) + photos (public)
+# Run the Supabase migrations first (see above)
 
-# 5. Create users
-#    - Use Supabase Auth → Users → Add User to create accounts
-#    - After creation, set the role in Table Editor → profiles
-
-# 6. Run the dev server
 npm run dev
 ```
 
@@ -327,43 +307,30 @@ App runs at `http://localhost:5173`.
 
 ---
 
-## User Setup
+## Creating Users
 
-Users are created manually via the Supabase dashboard (no self-registration UI).
+There is no sign-up page. Users are created manually.
 
-1. Go to **Authentication → Users → Add User**
-2. Open **Table Editor → profiles** and set `role` to one of: `admin`, `engineer`, `customer`
+1. Go to **Supabase → Authentication → Users → Invite User**
+2. Open **Table Editor → profiles**, find the new user, and set their `role` to `admin`, `engineer`, or `customer`
 
-Customers must be assigned to a job by an admin (via the customer dropdown in the New Job form) before they can see anything in the portal.
+Customers only see jobs that an admin has linked to their account. If nothing is linked, the portal is empty.
 
-> Profiles with no recognised role are treated as unassigned and appear in a separate group in the engineer assignment dropdown. Assigning them to a job automatically promotes their role to `engineer`.
-
----
-
-## PDF Report Structure
-
-Generated reports are A4 (595×842pt) with Helvetica font and include:
-
-- **Header** — "LIFT SERVICE REPORT" + separator line
-- **Metadata** — Job reference, date, engineer, job type (two-column layout)
-- **Site** — Site name from worksheet
-- **Work Carried Out** — Multi-line work description with word wrap
-- **Footer** — Job status (right-aligned) + note that photos are available in the portal
-
-PDFs are stored in Supabase Storage at `documents/{jobId}/report-{jobId}.pdf` and linked in the `documents` table. Re-generating a PDF for the same job overwrites the previous file (`upsert: true`).
+> Users with no role set appear as "Unassigned" in the engineer dropdown. When an admin assigns them to a job, their role is automatically set to `engineer`.
 
 ---
 
-## Architecture Decisions
+## Design Decisions
 
-| Decision | Rationale |
+These are the main choices made to keep the project simple and working.
+
+| Decision | Why |
 |---|---|
-| Supabase as full backend | Auth, database, and storage in one service — no custom server needed for MVP |
-| No Node.js backend | Deferred to keep the stack minimal; Supabase RLS handles data security at the DB layer |
-| Client-side PDF generation | `pdf-lib` runs in the browser — no server-side rendering or Lambda required |
-| No global state library | React `useState`/`useRef` is sufficient for this scope; no Redux or Zustand added |
-| `localStorage` for worksheets | Avoids a separate `worksheets` table; acceptable for MVP with single-device usage |
-| No custom drag library | HTML5 Drag and Drop API is sufficient for photo reordering without adding a dependency |
+| Supabase for everything | One tool handles auth, database, and file storage. No custom backend needed. |
+| Access control in the database | RLS policies mean the app can't accidentally expose data from the wrong user, even if there's a bug in the frontend code. |
+| No global state library | The app is simple enough that `useState` and `useRef` are enough. Adding Redux or Zustand would be unnecessary. |
+| Worksheet saved in localStorage | Keeps the form data between page reloads without needing a round-trip to the server. Good enough for MVP use. |
+| PDF generated in the browser | No server or cloud function needed. The user's browser does the work and the file uploads automatically. |
 
 ---
 
@@ -371,39 +338,29 @@ PDFs are stored in Supabase Storage at `documents/{jobId}/report-{jobId}.pdf` an
 
 The app is deployed on **Vercel**.
 
-| Setting | Value |
-|---|---|
-| Build command | `npm run build` |
-| Output directory | `dist` |
-| Node version | 18+ |
-
-**Environment variables required in Vercel:**
-
 ```
-VITE_SUPABASE_URL
-VITE_SUPABASE_ANON_KEY
+Build command:    npm run build
+Output directory: dist
+Node version:     18+
 ```
 
-Set these under **Project Settings → Environment Variables** in the Vercel dashboard.
+Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in **Vercel → Project Settings → Environment Variables**.
 
 ---
 
-## Known Limitations (MVP)
+## What Does Not Work Yet
 
-- **No user management UI** — users are created and roles are assigned manually via the Supabase dashboard
-- **No audit log** — status changes and reassignments are not tracked historically
-- **Worksheet stored in localStorage** — data is device-specific and not synced across sessions or devices
-- **Limited error handling** — most errors surface as toasts without structured recovery flows
-- **No offline support** — requires an active internet connection; no service worker or local sync
+- No UI for managing users — everything is done manually in Supabase
+- Worksheet data is saved in the browser only — it does not sync between devices
+- No history of status changes — you can see the current status but not who changed it or when
+- No offline mode — the app needs an internet connection to work
 
 ---
 
-## Future Improvements
+## Things That Could Be Added Later
 
-- Role management UI (invite users, assign roles from within the app)
-- Audit log for job status changes and engineer reassignments
-- Improved mobile UX (bottom navigation, swipe gestures)
-- Worksheet persistence in the database (replace localStorage)
-- Offline support with background sync
-- Email notifications on job assignment or status change
-- Multi-language support
+- User invite and role management inside the app
+- Save worksheet data to the database instead of localStorage
+- A log of status changes and reassignments
+- Email alerts when a job is assigned or completed
+- Support for multiple companies or sites

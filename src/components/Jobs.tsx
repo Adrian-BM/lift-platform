@@ -29,15 +29,22 @@ const STATUS_LABEL: Record<string, string> = {
 const STATUS_BADGE: Record<string, string> = {
   created:     'bg-gray-100 text-gray-600',
   assigned:    'bg-gray-100 text-gray-600',
-  in_progress: 'bg-[#e8edf7] text-[#012169]',
-  completed:   'bg-emerald-50 text-emerald-700',
+  in_progress: 'bg-blue-100 text-blue-700',
+  completed:   'bg-emerald-100 text-emerald-700',
 }
 
-const STATUS_BORDER: Record<string, string> = {
-  created:     'border-l-[3px] border-l-gray-300',
-  assigned:    'border-l-[3px] border-l-gray-300',
-  in_progress: 'border-l-[3px] border-l-[#012169]',
-  completed:   'border-l-[3px] border-l-emerald-500',
+const STATUS_CARD: Record<string, string> = {
+  created:     'bg-white border-gray-200 border-l-4 border-l-gray-300',
+  assigned:    'bg-white border-gray-200 border-l-4 border-l-gray-300',
+  in_progress: 'bg-white border-gray-200 border-l-4 border-l-blue-500',
+  completed:   'bg-white border-gray-200 border-l-4 border-l-green-500',
+}
+
+const STATUS_NOTES_BORDER: Record<string, string> = {
+  created:     'border-gray-200',
+  assigned:    'border-gray-200',
+  in_progress: 'border-blue-300',
+  completed:   'border-emerald-300',
 }
 
 const STATUS_PRIORITY: Record<string, number> = {
@@ -64,11 +71,24 @@ function customerLabel(p: { email: string; name?: string }) {
   return p.name ?? p.email
 }
 
+function isWorksheetComplete(jobId: string): boolean {
+  try {
+    const saved = localStorage.getItem(`worksheet_${jobId}`)
+    if (!saved) return false
+    const fields: { id: string; text: string }[] = JSON.parse(saved)
+    const site = fields.find(f => f.id === 'site')?.text?.trim()
+    const work = fields.find(f => f.id === 'workDescription')?.text?.trim()
+    return !!(site && work)
+  } catch {
+    return false
+  }
+}
+
 function Field({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
   return (
-    <div>
-      <span className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">{label}</span>
-      <p className={`mt-0.5 text-sm ${muted ? 'text-gray-400 italic' : 'text-gray-700'}`}>{value}</p>
+    <div className="min-w-0">
+      <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">{label}</p>
+      <p className={`mt-0.5 text-sm font-medium ${muted ? 'text-gray-400 italic font-normal' : 'text-gray-800'}`}>{value}</p>
     </div>
   )
 }
@@ -140,9 +160,13 @@ export default function Jobs({ role, userId }: Props) {
       return
     }
     setBusyJobs(prev => new Set(prev).add(job.id))
-    await updateJobStatus(job.id, next)
-    await loadAll()
-    toast.success('Status updated')
+    const { error } = await updateJobStatus(job.id, next)
+    if (error) {
+      toast.error('Failed to update job status')
+    } else {
+      await loadAll()
+      toast.success(next === 'completed' ? 'Job marked as completed' : 'Status updated')
+    }
     setBusyJobs(prev => { const s = new Set(prev); s.delete(job.id); return s })
   }
 
@@ -153,13 +177,18 @@ export default function Jobs({ role, userId }: Props) {
     const { error: notesError } = await updateJobNotes(job.id, notes)
     if (notesError) {
       console.error('updateJobNotes error:', notesError)
+      toast.error('Failed to update job status')
       setBusyJobs(prev => { const s = new Set(prev); s.delete(job.id); return s })
       return
     }
-    await updateJobStatus(job.id, 'completed')
-    setCompletionNotes(prev => { const n = { ...prev }; delete n[job.id]; return n })
-    await loadAll()
-    toast.success('Job completed')
+    const { error: statusError } = await updateJobStatus(job.id, 'completed')
+    if (statusError) {
+      toast.error('Failed to update job status')
+    } else {
+      setCompletionNotes(prev => { const n = { ...prev }; delete n[job.id]; return n })
+      await loadAll()
+      toast.success('Job marked as completed')
+    }
     setBusyJobs(prev => { const s = new Set(prev); s.delete(job.id); return s })
   }
 
@@ -289,6 +318,7 @@ export default function Jobs({ role, userId }: Props) {
 
       {/* Job list */}
       <div className="space-y-4">
+
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-gray-900">
             Jobs <span className="text-gray-400 font-normal text-sm">({filteredJobs.length})</span>
@@ -330,42 +360,43 @@ export default function Jobs({ role, userId }: Props) {
         {filteredJobs.map(job => (
           <div
             key={job.id}
-            className={`bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 ${STATUS_BORDER[job.status] ?? 'border-l-[3px] border-l-gray-200'}`}
+            className={`rounded-xl shadow-sm border p-5 sm:p-6 transition-all duration-200 ${STATUS_CARD[job.status] ?? 'bg-white border-gray-200'}`}
           >
-            {/* Title + status */}
-            <div className="flex justify-between items-start gap-3">
-              <p className="text-[15px] font-medium text-gray-800 leading-snug break-words">{formatJobTitle(job)}</p>
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                <span className={`text-xs px-2 py-1 rounded-full font-medium ${STATUS_BADGE[job.status] ?? 'bg-gray-100 text-gray-500'}`}>
-                  {STATUS_LABEL[job.status] ?? job.status}
-                </span>
-                {(photoCounts[job.id] ?? 0) > 0 && (
-                  <span className="text-[11px] text-gray-400">{photoCounts[job.id]} photos</span>
-                )}
-              </div>
+
+            {/* ── Header ── */}
+            <div className="flex items-start justify-between gap-4">
+              <h3 className={`text-[17px] font-bold leading-tight tracking-tight break-words ${job.status === 'completed' ? 'text-gray-600' : 'text-gray-900'}`}>
+                {formatJobTitle(job)}
+              </h3>
+              <span className={`shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide ${STATUS_BADGE[job.status] ?? 'bg-gray-100 text-gray-600'}`}>
+                {STATUS_LABEL[job.status] ?? job.status}
+              </span>
             </div>
 
-            {/* Metadata */}
-            <div className="flex flex-wrap gap-x-6 gap-y-3 mt-3">
-              <Field label="Type" value={TYPE_LABEL[job.type] ?? job.type} />
-              <Field label="Date" value={formatDate(job.created_at)} />
+            {/* ── Metadata ── */}
+            <div className={`flex flex-wrap gap-x-8 gap-y-3 mt-4 pt-4 border-t border-black/5 ${job.status === 'completed' ? 'opacity-70' : ''}`}>
+              <Field label="Type"     value={TYPE_LABEL[job.type] ?? job.type} />
+              <Field label="Date"     value={formatDate(job.created_at)} />
               <Field
                 label="Engineer"
                 value={job.engineer?.name ?? job.engineer?.email ?? 'Unassigned'}
                 muted={!job.engineer}
               />
+              {(photoCounts[job.id] ?? 0) > 0 && (
+                <Field label="Photos" value={String(photoCounts[job.id])} />
+              )}
             </div>
 
-            {/* Work carried out */}
+            {/* ── Work summary ── */}
             {job.notes && (
-              <div className="mt-3">
-                <span className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">Work Carried Out</span>
-                <p className="mt-0.5 text-sm text-gray-700">{job.notes}</p>
+              <div className={`mt-4 pl-3 border-l-2 ${STATUS_NOTES_BORDER[job.status] ?? 'border-gray-200'} ${job.status === 'completed' ? 'opacity-70' : ''}`}>
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Work Carried Out</p>
+                <p className="text-sm text-gray-600 leading-relaxed">{job.notes}</p>
               </div>
             )}
 
-            {/* Actions */}
-            <div className="mt-4 pt-3 border-t border-gray-100 flex flex-wrap items-center gap-2">
+            {/* ── Actions ── */}
+            <div className="mt-5 pt-4 border-t border-black/5 flex flex-wrap items-center gap-3">
 
               {/* Admin: reassign */}
               {role === 'admin' && (
@@ -407,10 +438,10 @@ export default function Jobs({ role, userId }: Props) {
               {/* Worksheet toggle */}
               {(role === 'admin' || (role === 'engineer' && job.engineer_id === userId)) && (
                 <button
-                  className={`text-sm px-4 py-2 rounded-md font-medium transition-colors ${
+                  className={`text-sm px-5 py-2.5 rounded-md font-semibold shadow-sm transition-colors ${
                     activeJobId === job.id
-                      ? 'bg-[#012169] text-white hover:bg-[#011550]'
-                      : 'border border-gray-300 text-gray-600 hover:bg-gray-50 hover:border-gray-400'
+                      ? 'bg-blue-700 text-white hover:bg-blue-800'
+                      : 'bg-blue-600 text-white hover:bg-blue-700'
                   }`}
                   onClick={() => setActiveJobId(activeJobId === job.id ? null : job.id)}
                 >
@@ -422,7 +453,7 @@ export default function Jobs({ role, userId }: Props) {
               {role === 'admin' && job.status === 'completed' && (
                 <button
                   disabled={busyJobs.has(job.id)}
-                  className="text-sm border border-amber-400 text-amber-700 px-4 py-2 rounded-md font-medium hover:bg-amber-50 disabled:opacity-50 transition-colors"
+                  className="text-sm bg-amber-50 border border-amber-300 text-amber-700 px-4 py-2.5 rounded-md font-medium hover:bg-amber-100 disabled:opacity-50 transition-colors"
                   onClick={() => handleReturnToEngineer(job.id)}
                 >
                   {busyJobs.has(job.id) ? 'Saving...' : 'Return to Engineer →'}
@@ -461,13 +492,19 @@ export default function Jobs({ role, userId }: Props) {
                     </div>
                   </div>
                 ) : (
-                  <button
-                    disabled={busyJobs.has(job.id)}
-                    className="text-sm border border-[#012169] text-[#012169] px-4 py-2 rounded-md font-medium hover:bg-[#eef1f9] disabled:opacity-50 transition-colors"
-                    onClick={() => handleAdvanceStatus(job)}
-                  >
-                    {busyJobs.has(job.id) ? 'Saving...' : `Mark as ${STATUS_LABEL[STATUS_NEXT[job.status]!]} →`}
-                  </button>
+                  <div>
+                    <button
+                      disabled={busyJobs.has(job.id)}
+                      title={STATUS_NEXT[job.status] === 'completed' && !isWorksheetComplete(job.id) ? 'You can complete the job, but the report may be incomplete' : undefined}
+                      className={`text-sm border border-[#012169] text-[#012169] px-4 py-2.5 rounded-md font-medium hover:bg-[#eef1f9] disabled:opacity-50 transition-colors ${STATUS_NEXT[job.status] === 'completed' && !isWorksheetComplete(job.id) ? 'ring-1 ring-amber-400' : ''}`}
+                      onClick={() => handleAdvanceStatus(job)}
+                    >
+                      {busyJobs.has(job.id) ? 'Saving...' : `Mark as ${STATUS_LABEL[STATUS_NEXT[job.status]!]} →`}
+                    </button>
+                    {STATUS_NEXT[job.status] === 'completed' && !isWorksheetComplete(job.id) && (
+                      <p className="text-xs text-amber-600 mt-1">Worksheet incomplete</p>
+                    )}
+                  </div>
                 )
               )}
 
@@ -475,8 +512,8 @@ export default function Jobs({ role, userId }: Props) {
 
             {/* Inline worksheet */}
             {activeJobId === job.id && (
-              <div className="mt-4 pt-4 border-t border-gray-100">
-                <div className="bg-gray-50 rounded-md p-2 sm:p-4">
+              <div className="mt-4 pt-4 border-t border-black/5">
+                <div className="bg-white/60 rounded-lg p-2 sm:p-4">
                   <PdfEditor
                     jobId={job.id}
                     jobType={job.type}
@@ -487,6 +524,7 @@ export default function Jobs({ role, userId }: Props) {
                 </div>
               </div>
             )}
+
           </div>
         ))}
       </div>

@@ -29,6 +29,7 @@ interface Props {
   jobStatus: string
   jobTitle: string
   engineerEmail: string | null
+  onCompleteChange?: (isComplete: boolean) => void
 }
 
 const MAX_PHOTOS = 10
@@ -42,7 +43,7 @@ const labelClass =
 const sectionTitleClass =
   'text-sm font-semibold text-gray-700'
 
-export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, engineerEmail }: Props) {
+export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, engineerEmail, onCompleteChange }: Props) {
   const [fields, setFields] = useState<Field[]>(() => makeInitialFields(jobTitle, engineerEmail))
   const [generating, setGenerating] = useState(false)
   const [generated, setGenerated] = useState(false)
@@ -55,22 +56,20 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const fieldsRef = useRef(fields)
-  const lastLoadedJobId = useRef<string | null>(null)
+  const isInitialLoad = useRef(true)
 
   const photoCount = photos.length
   const canUpload = photoCount < MAX_PHOTOS
 
   useEffect(() => { fieldsRef.current = fields }, [fields])
 
+  // Load saved data on mount / job change
   useEffect(() => {
+    isInitialLoad.current = true
     try {
-      const saved = localStorage.getItem(`worksheet_${jobId}`)
+      const saved = localStorage.getItem(`worksheet-${jobId}`)
       if (saved) {
         setFields(JSON.parse(saved))
-        if (lastLoadedJobId.current !== jobId) {
-          toast('Worksheet loaded')
-          lastLoadedJobId.current = jobId
-        }
       } else {
         setFields(makeInitialFields(jobTitle, engineerEmail))
       }
@@ -78,6 +77,31 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
       setFields(makeInitialFields(jobTitle, engineerEmail))
     }
   }, [jobId])
+
+  // Auto-save on every change
+  useEffect(() => {
+    if (isInitialLoad.current) {
+      isInitialLoad.current = false
+      return
+    }
+    localStorage.setItem(`worksheet-${jobId}`, JSON.stringify(fields))
+  }, [fields, jobId])
+
+  // Clear saved data when job is completed
+  useEffect(() => {
+    if (jobStatus === 'completed') {
+      localStorage.removeItem(`worksheet-${jobId}`)
+    }
+  }, [jobStatus, jobId])
+
+  // Report live completeness to parent
+  useEffect(() => {
+    const site = fields.find(f => f.id === 'site')?.text ?? ''
+    const description = fields.find(f => f.id === 'workDescription')?.text ?? ''
+    console.log('VALIDATION', { site, description })
+    const isComplete = site.trim() !== '' && description.trim() !== ''
+    onCompleteChange?.(isComplete)
+  }, [fields])
 
   useEffect(() => {
     console.log('[PdfEditor] fetching photos for job', jobId)
@@ -159,7 +183,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
   }
 
   function handleSave() {
-    localStorage.setItem(`worksheet_${jobId}`, JSON.stringify(fieldsRef.current))
+    localStorage.setItem(`worksheet-${jobId}`, JSON.stringify(fieldsRef.current))
     toast.success('Worksheet saved')
   }
 

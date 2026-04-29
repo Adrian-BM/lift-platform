@@ -73,7 +73,7 @@ function customerLabel(p: { email: string; name?: string }) {
 
 function isWorksheetComplete(jobId: string): boolean {
   try {
-    const saved = localStorage.getItem(`worksheet_${jobId}`)
+    const saved = localStorage.getItem(`worksheet-${jobId}`)
     if (!saved) return false
     const fields: { id: string; text: string }[] = JSON.parse(saved)
     const site = fields.find(f => f.id === 'site')?.text?.trim()
@@ -111,6 +111,7 @@ export default function Jobs({ role, userId }: Props) {
   const [activeJobId, setActiveJobId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | JobStatus>('all')
+  const [worksheetComplete, setWorksheetComplete] = useState<Record<string, boolean>>({})
 
   async function loadAll() {
     const { jobs: jobsData } = await getJobs()
@@ -495,13 +496,13 @@ export default function Jobs({ role, userId }: Props) {
                   <div>
                     <button
                       disabled={busyJobs.has(job.id)}
-                      title={STATUS_NEXT[job.status] === 'completed' && !isWorksheetComplete(job.id) ? 'You can complete the job, but the report may be incomplete' : undefined}
-                      className={`text-sm border border-[#012169] text-[#012169] px-4 py-2.5 rounded-md font-medium hover:bg-[#eef1f9] disabled:opacity-50 transition-colors ${STATUS_NEXT[job.status] === 'completed' && !isWorksheetComplete(job.id) ? 'ring-1 ring-amber-400' : ''}`}
+                      title={STATUS_NEXT[job.status] === 'completed' && !(worksheetComplete[job.id] ?? isWorksheetComplete(job.id)) ? 'You can complete the job, but the report may be incomplete' : undefined}
+                      className={`text-sm border border-[#012169] text-[#012169] px-4 py-2.5 rounded-md font-medium hover:bg-[#eef1f9] disabled:opacity-50 transition-colors ${STATUS_NEXT[job.status] === 'completed' && !(worksheetComplete[job.id] ?? isWorksheetComplete(job.id)) ? 'ring-1 ring-amber-400' : ''}`}
                       onClick={() => handleAdvanceStatus(job)}
                     >
                       {busyJobs.has(job.id) ? 'Saving...' : `Mark as ${STATUS_LABEL[STATUS_NEXT[job.status]!]} →`}
                     </button>
-                    {STATUS_NEXT[job.status] === 'completed' && !isWorksheetComplete(job.id) && (
+                    {STATUS_NEXT[job.status] === 'completed' && !(worksheetComplete[job.id] ?? isWorksheetComplete(job.id)) && (
                       <p className="text-xs text-amber-600 mt-1">Worksheet incomplete</p>
                     )}
                   </div>
@@ -521,6 +522,7 @@ export default function Jobs({ role, userId }: Props) {
                       jobStatus={job.status}
                       jobTitle={job.title}
                       engineerEmail={job.engineer?.email ?? null}
+                      onCompleteChange={v => setWorksheetComplete(prev => ({ ...prev, [job.id]: v }))}
                     />
                   </Suspense>
                 </div>

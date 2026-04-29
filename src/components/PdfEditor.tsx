@@ -230,7 +230,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
   }
 
   return (
-    <div className="w-full bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
+    <div className="w-full bg-white border border-gray-200 rounded-xl p-4 sm:p-6 shadow-sm">
 
       {/* Header */}
       <div className="mb-6 pb-5 border-b border-gray-100">
@@ -242,7 +242,7 @@ export default function PdfEditor({ jobId, jobType, jobStatus, jobTitle, enginee
       </div>
 
       {/* Job details (read-only) */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className={labelClass}>Job Reference</label>
           <input className={readonlyClass} value={getValue('jobReference')} readOnly />

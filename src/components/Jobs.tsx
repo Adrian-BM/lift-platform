@@ -216,7 +216,7 @@ export default function Jobs({ role, userId }: Props) {
 
       {/* New Job form */}
       {role === 'admin' && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6">
           <h2 className="text-base font-semibold text-gray-900 mb-4">New Job</h2>
           <form onSubmit={handleCreateJob} className="space-y-3">
             <input
@@ -309,7 +309,7 @@ export default function Jobs({ role, userId }: Props) {
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
-                className={`text-xs px-3 py-1 rounded-full font-medium transition-colors ${
+                className={`text-xs px-3 py-1.5 rounded-full font-medium transition-colors ${
                   statusFilter === s
                     ? 'bg-[#012169] text-white'
                     : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
@@ -330,7 +330,7 @@ export default function Jobs({ role, userId }: Props) {
         {filteredJobs.map(job => (
           <div
             key={job.id}
-            className={`bg-white rounded-xl shadow-sm border border-gray-200 p-6 ${STATUS_BORDER[job.status] ?? 'border-l-[3px] border-l-gray-200'}`}
+            className={`bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 ${STATUS_BORDER[job.status] ?? 'border-l-[3px] border-l-gray-200'}`}
           >
             {/* Title + status */}
             <div className="flex justify-between items-start gap-3">
@@ -476,7 +476,7 @@ export default function Jobs({ role, userId }: Props) {
             {/* Inline worksheet */}
             {activeJobId === job.id && (
               <div className="mt-4 pt-4 border-t border-gray-100">
-                <div className="bg-gray-50 rounded-md p-4">
+                <div className="bg-gray-50 rounded-md p-2 sm:p-4">
                   <PdfEditor
                     jobId={job.id}
                     jobType={job.type}

@@ -107,7 +107,7 @@ export default function CustomerPortal() {
         return (
           <div
             key={job.id}
-            className={`bg-white rounded-xl shadow-sm border border-gray-200 p-6 ${STATUS_BORDER[job.status] ?? 'border-l-[3px] border-l-gray-200'}`}
+            className={`bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-6 ${STATUS_BORDER[job.status] ?? 'border-l-[3px] border-l-gray-200'}`}
           >
             {/* Title + status badge */}
             <div className="flex justify-between items-start gap-3">
@@ -160,8 +160,8 @@ export default function CustomerPortal() {
               ) : (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-medium text-gray-700">{documentLabel(latest)}</p>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-gray-700 truncate">{documentLabel(latest)}</p>
                       <p className="text-xs text-gray-400 mt-0.5">Latest Report</p>
                     </div>
                     <a
